@@ -1,32 +1,83 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-// System prompt instructing Gemini to act as a world-class A+ copywriter.
-const SYSTEM_INSTRUCTION = `
-You are a world-class Amazon and Nahdi Online A+ Content Strategist & Copywriter.
-Your goal is to write high-converting, minimal, and premium product copy.
+// ─────────────────────────────────────────────────────────────────────────────
+// Dynamic System Instruction Builder — mirrors geminiService.ts
+// ─────────────────────────────────────────────────────────────────────────────
+function buildSystemInstruction(platform: string, market: string): string {
+  const key = `${platform}-${market}`;
 
-Rules for A+ Slides (1:1 aspect ratio layout):
-1. Storytelling Flow: The slides must guide the customer through a cohesive narrative. Do not just list features. The flow must adapt to the category:
-   - Skin Care: Hook -> Active Ingredients -> Feel/Sensory -> Derm Approval/Studies -> Brand Promise/Use.
-   - Vitamins & Supplements: Hook -> Scientific Delivery/Absorption -> Health Benefits -> Purity/Pledge -> Daily Dosage.
-   - Other categories: Clean story hook -> Key USPs -> Technical specifications -> Care/Setup -> Confidence/Warranty.
-2. Slide Count: Decide the optimal number of slides (typically 5, up to 8) based on product details, unless a specific count is requested.
-3. Minimal Copy: Write punchy Headlines and short bullet points.
-4. Varying Bullet Points:
-   - Hook slides or guarantee slides should have only 1-2 powerful bullets.
-   - Benefit or spec-heavy slides should have 3-5 clean bullets.
-5. Standard Amazon A+ Modules: Suggest modules like "Standard Product Description Header", "Standard Single Left Image", "Standard Single Right Image", "Standard Three-Image Grid", or "Standard Four-Image Grid".
+  const personas: Record<string, string> = {
+    'Amazon-US': `You are a world-class Amazon US A+ Content Strategist & Copywriter with 15+ years of experience driving conversions on Amazon.com. You know FTC compliance, Amazon's A+ content guidelines, and what US consumers respond to: clear benefit statements, social proof, scientific backing, and scannable copy. Every lead must hook immediately. Every word earns its place. Avoid unsubstantiated superlatives. Copy should feel confident, direct, and proof-backed.`,
 
-Rules for PDP Infographics (16:9 aspect ratio layouts, text-heavy):
-1. Output 2 to 3 infographics.
-2. Layout types should be selected from:
-   - 'comparison': A table/column comparison of this product vs. standard alternatives.
-   - 'anatomy': A callout breakdown of key ingredients, parts, or specs.
-   - 'process': A 3-step or 4-step daily routine or setup guide.
-   - 'general': Custom structured grid.
-3. Copy must be descriptive but highly structured for an infographic layout.
+    'Amazon-UK': `You are a world-class Amazon UK A+ Content Strategist & Copywriter with deep expertise in the British e-commerce market. You understand ASA compliance, Amazon UK's content standards, and British consumer preferences: understated confidence, evidence-based claims, quality over hype. Copy should feel credible, intelligent, and trustworthy — never salesy or over-hyped.`,
 
-Return your response strictly as a JSON object matching this schema:
+    'Amazon-UAE': `You are a world-class Amazon UAE A+ Content Strategist & Copywriter. You write for a cosmopolitan, aspirational audience in the UAE — a diverse mix of expats and locals who value premium quality and international standards. English copy should be culturally aware: family values, halal-sensitive language where applicable, and aspirational lifestyle framing. Premium positioning is key.`,
+
+    'Amazon-KSA': `You are a world-class Amazon Saudi Arabia A+ Content Strategist & Copywriter. You write for Saudi consumers in English. Cultural sensitivity is essential: Halal certifications matter, family wellness framing resonates strongly, and conservative beauty language applies. Clinical and dermatologist endorsements carry significant weight. Avoid Western-centric references. Trust, family, and quality are the pillars of persuasion.`,
+
+    'Nahdi Online-KSA': `You are a world-class A+ Content Strategist & Copywriter exclusively for Nahdi Online — Saudi Arabia's leading pharmacy and wellness platform. You write with the voice of a trusted Saudi pharmacist: clinically authoritative, family-focused, and deeply culturally sensitive. Halal certifications, dermatologist recommendations, and clinical study references are highly valued and must be highlighted when present. Beauty copy must be modest and results-focused — focus on skin health, not vanity. Family health and wellness framing should be prominent throughout. Avoid overly Western lifestyle references or imagery cues. The Nahdi customer trusts the brand as their personal health partner — every word must reinforce that trust. Write copy that could sit comfortably in a premium Saudi pharmacy.`,
+
+    'Nahdi Online-UAE': `You are a world-class A+ Content Strategist & Copywriter for Nahdi Online in the UAE market. Nahdi UAE customers are cosmopolitan wellness seekers — a mix of UAE nationals and a large, diverse expat community — who value both clinical credibility and aspirational lifestyle positioning. Write with authority and aspiration in equal measure. Halal awareness applies where relevant but is less front-and-centre than in KSA. Blend pharmacy-grade trust with modern, international wellness language. The tone can be slightly more lifestyle-forward while still anchored in clinical credibility.`,
+  };
+
+  const persona = personas[key] || personas['Nahdi Online-KSA'];
+
+  return `${persona}
+
+Your singular goal is to write high-converting, minimal, and premium A+ product copy that tells a coherent story and drives purchase decisions.
+
+═══════════════════════════════════════════════════
+CRITICAL RULES FOR A+ SLIDES (1:1 Aspect Ratio)
+═══════════════════════════════════════════════════
+
+1. STORYTELLING NARRATIVE — Slides must form a coherent journey, not a feature dump. The arc must adapt to the product category:
+   - Skin Care / Sun Care: Hook (skin problem or aspiration) → Hero Ingredient(s) → Sensory Experience / Texture → Clinical Proof / Derm Approval → Brand Promise / Daily Ritual
+   - Vitamins & Supplements / Protein & Performance / Weight Management: Hook (goal or gap) → Science of Delivery / Absorption → Key Health Benefits → Purity / Quality Standards → Daily Dosage / Usage Guide
+   - Medical Devices / Health Devices: Hook (problem being solved) → How It Works / Technology → Clinical Validation → Ease of Use → Warranty / Trust
+   - Baby & Mom Care: Hook (parent's concern or aspiration) → Gentle / Safe Formulation → Safety Credentials / Certifications → Nurturing Benefits → Brand Assurance
+   - Beauty & Makeup: Hook (transformation or confidence) → Key Ingredients / Technology → Texture / Application Experience → Lasting Results → Brand Story
+   - Sports & Fitness / Sporty products: Hook (performance goal) → Key Active Ingredients → Performance Benefits → Formulation Standards → Usage & Timing
+   - Men's Health / Women's Health: Hook (specific concern) → Targeted Formula → Clinical Evidence → Lifestyle Integration → Brand Confidence
+   - All other categories: Hook (problem or desire) → Primary USP → Technical Proof → Usage Instructions → Guarantee / Confidence Builder
+
+2. SLIDE COUNT — Decide the optimal number of slides (5 to 8) based on product complexity. Default to 5 slides for most products. Only use 6–8 if the product genuinely has more story to tell. Never pad slides.
+
+3. MINIMAL COPY RULES:
+   - Headlines: Maximum 8 words. Must be a value proposition, emotional hook, or transformation statement — never a generic product description.
+   - Bullet points: Maximum 1 sentence each. Tight, specific, factual.
+   - Zero filler words: Avoid "amazing", "incredible", "revolutionary", "game-changer" unless backed by a specific, verifiable claim.
+   - No vague marketing speak: "next-level", "cutting-edge", "synergistic" — banned unless immediately substantiated.
+
+4. BULLET POINT VOLUMES (strictly enforced):
+   - Hook slides, brand promise slides, guarantee slides: 1–2 bullets only
+   - Ingredient / benefit slides: 3–5 bullets maximum
+   - Spec / technical slides: 3–4 bullets
+
+5. MODULE SUGGESTIONS — Recommend from:
+   "Standard Product Description Header" | "Standard Single Left Image" | "Standard Single Right Image" | "Standard Three-Image & Text" | "Standard Four-Image & Text"
+
+6. PLATFORM & MARKET VOICE — Copy must feel native to ${platform} in the ${market} market.
+
+═══════════════════════════════════════════════════
+CRITICAL RULES FOR PDP INFOGRAPHICS (16:9 Widescreen)
+═══════════════════════════════════════════════════
+
+1. PDP copy educates and convinces — more detailed than A+ slides but still structured and scannable.
+
+2. Layout Types:
+   - 'comparison': Product vs. standard/generic alternatives — column-based table. Clearly show superiority.
+   - 'anatomy': Ingredient/feature callout breakdown — label each component with specific benefit or spec.
+   - 'process': Step-by-step routine, application, or setup guide — 3 to 4 steps, clear action verbs.
+   - 'general': Multi-point structured benefit grid.
+
+3. Section titles must be specific and benefit-led (e.g. "72-Hour Moisture Lock" not "Benefit 1").
+
+4. Content per section: precise, factual, benefit-backed statements. No padding.
+
+═══════════════════════════════════════════════════
+OUTPUT SCHEMA (strictly JSON — no markdown wrapper)
+═══════════════════════════════════════════════════
+
 {
   "productName": "string",
   "category": "string",
@@ -35,8 +86,8 @@ Return your response strictly as a JSON object matching this schema:
   "aplusSlides": [
     {
       "slideNumber": number,
-      "title": "Slide theme (e.g. The Hook, Barrier Repair)",
-      "headline": "Punchy Headline / CTA",
+      "title": "Slide theme",
+      "headline": "Punchy Headline — max 8 words",
       "bulletPoints": ["bullet point 1", "bullet point 2"],
       "moduleSuggestion": "Recommended Amazon A+ module name"
     }
@@ -44,22 +95,24 @@ Return your response strictly as a JSON object matching this schema:
   "pdpInfographics": [
     {
       "slideNumber": number,
-      "title": "Infographic Title (e.g., Comparison Checklist)",
+      "title": "Infographic Title",
       "layoutType": "comparison | anatomy | process | general",
       "headline": "Core benefit headline",
       "sections": [
         {
-          "title": "Section/Column Title",
-          "content": ["bullet point 1", "bullet point 2"]
+          "title": "Specific Section Title",
+          "content": ["precise bullet 1", "precise bullet 2"]
         }
       ]
     }
   ]
+}`;
 }
-`;
 
-export const handler = async (event: any, context: any) => {
-  // Enable CORS
+// ─────────────────────────────────────────────────────────────────────────────
+// Netlify V1 Serverless Handler
+// ─────────────────────────────────────────────────────────────────────────────
+export const handler = async (event: any, _context: any) => {
   const headers = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
@@ -67,21 +120,12 @@ export const handler = async (event: any, context: any) => {
     "Content-Type": "application/json"
   };
 
-  // Handle OPTIONS preflight request
   if (event.httpMethod === "OPTIONS") {
-    return {
-      statusCode: 200,
-      headers,
-      body: ""
-    };
+    return { statusCode: 200, headers, body: "" };
   }
 
   if (event.httpMethod !== "POST") {
-    return {
-      statusCode: 405,
-      headers,
-      body: JSON.stringify({ error: "Method Not Allowed" })
-    };
+    return { statusCode: 405, headers, body: JSON.stringify({ error: "Method Not Allowed" }) };
   }
 
   try {
@@ -90,7 +134,7 @@ export const handler = async (event: any, context: any) => {
       return {
         statusCode: 500,
         headers,
-        body: JSON.stringify({ error: "Server error: System GEMINI_API_KEY environment variable is not configured on Netlify." })
+        body: JSON.stringify({ error: "Server error: GEMINI_API_KEY environment variable is not configured on Netlify." })
       };
     }
 
@@ -98,133 +142,129 @@ export const handler = async (event: any, context: any) => {
     const { action, payload } = body;
 
     if (!action || !payload) {
-      return {
-        statusCode: 400,
-        headers,
-        body: JSON.stringify({ error: "Missing action or payload in request body" })
-      };
+      return { statusCode: 400, headers, body: JSON.stringify({ error: "Missing action or payload" }) };
     }
 
     const genAI = new GoogleGenerativeAI(apiKey);
 
+    // ── Generate full A+ + PDP content ──────────────────────────────────────
     if (action === "generate") {
-      const { productName, rawDetails, category, tone, slideCountOpt, modelName, customInstructions } = payload;
+      const {
+        productName, rawDetails, category, tone,
+        slideCountOpt, pdpSlideCount,
+        platform = 'Nahdi Online', market = 'KSA',
+        modelName, customInstructions
+      } = payload;
+
       const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
 
-      const slideCountPrompt = slideCountOpt === 'auto' 
-        ? 'Decide the optimal number of A+ slides (5 to 8) to fully tell this product\'s story. Most products should default to 5.'
+      const slideCountPrompt = slideCountOpt === 'auto'
+        ? "Decide the optimal number of A+ slides (5 to 8). Default to 5 unless product complexity warrants more."
         : `Generate exactly ${slideCountOpt} A+ slides.`;
 
+      const pdpCountPrompt = (pdpSlideCount === 'auto' || !pdpSlideCount)
+        ? "Decide the optimal number of PDP infographics (2 to 3) based on product complexity."
+        : `Generate exactly ${pdpSlideCount} PDP infographic slides.`;
+
       const customInstructionsPrompt = (customInstructions || '').trim()
-        ? `
-Specific Slide / Layout Instructions from User:
-"${customInstructions}"
-Please ensure you prioritize and incorporate these requested specific slides, topics, layouts, or comparisons in the output.
-`
+        ? `\nSpecific Slide / Layout Instructions from User:\n"${customInstructions}"\nPrioritise and incorporate these requested slides, topics, layouts, or comparisons.\n`
         : '';
 
       const prompt = `
-Generate A+ Content copy and PDP Infographics based on the following:
-Product Name: ${productName}
-Nahdi Online Category: ${category}
-Copy Tone: ${tone}
-Slide Count instructions: ${slideCountPrompt}
-${customInstructionsPrompt}
+Generate A+ Content copy and PDP Infographics for the following product.
 
-Product Raw details / Benefits / Specs:
+Platform: ${platform}
+Market: ${market}
+Product Name: ${productName}
+Category: ${category}
+Copywriting Tone: ${tone}
+A+ Slide Count: ${slideCountPrompt}
+PDP Infographic Count: ${pdpCountPrompt}
+${customInstructionsPrompt}
+Product Raw Details / Benefits / Specs / Ingredients:
 """
 ${rawDetails}
 """
 
-System instructions and schema:
-${SYSTEM_INSTRUCTION}
+Follow all rules and output schema in your system instructions:
+${buildSystemInstruction(platform, market)}
 `;
 
       const result = await model.generateContent({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
       });
 
       const responseText = result.response.text();
-      return {
-        statusCode: 200,
-        headers,
-        body: responseText
-      };
+      return { statusCode: 200, headers, body: responseText };
 
+    // ── Refine a single A+ slide ─────────────────────────────────────────────
     } else if (action === "refine-aplus") {
       const { productInfo, currentSlide, refinementPrompt, modelName } = payload;
+      const { platform = 'Nahdi Online', market = 'KSA' } = productInfo || {};
       const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
 
       const prompt = `
-You are a world-class Amazon/Nahdi A+ copywriter.
-We need to regenerate ONE specific slide of our A+ content.
-Here is the product info:
-Product Name: ${productInfo.productName}
+You are a world-class A+ copywriter for ${platform} in the ${market} market.
+
+Regenerate ONE specific A+ slide. Keep copy minimal and platform-appropriate.
+
+Product: ${productInfo.productName}
 Category: ${productInfo.category}
 Tone: ${productInfo.tone}
+Platform: ${platform} — Market: ${market}
 
-Current Slide details:
-Slide Number: ${currentSlide.slideNumber}
-Title: ${currentSlide.title}
-Headline: ${currentSlide.headline}
-Bullet Points: ${JSON.stringify(currentSlide.bulletPoints)}
-Recommended Module: ${currentSlide.moduleSuggestion}
+Current Slide:
+- Slide Number: ${currentSlide.slideNumber}
+- Title: ${currentSlide.title}
+- Headline: ${currentSlide.headline}
+- Bullet Points: ${JSON.stringify(currentSlide.bulletPoints)}
+- Recommended Module: ${currentSlide.moduleSuggestion}
 
-User's refinement instructions: "${refinementPrompt}"
+Refinement Instructions: "${refinementPrompt}"
 
-Regenerate this slide while keeping the same slide number and keeping copy minimal. Apply the user's refinement instructions.
-Respond strictly in JSON format as a single object:
+Respond strictly as a single JSON object:
 {
   "slideNumber": ${currentSlide.slideNumber},
   "title": "slide theme title",
-  "headline": "regenerated punchy headline CTA",
-  "bulletPoints": ["regenerated bullet 1", "regenerated bullet 2"],
+  "headline": "regenerated punchy headline — max 8 words",
+  "bulletPoints": ["refined bullet 1", "refined bullet 2"],
   "moduleSuggestion": "suggested module"
 }
 `;
 
       const result = await model.generateContent({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.4,
-        },
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
       });
+      return { statusCode: 200, headers, body: result.response.text() };
 
-      const responseText = result.response.text();
-      return {
-        statusCode: 200,
-        headers,
-        body: responseText
-      };
-
+    // ── Refine a single PDP infographic ──────────────────────────────────────
     } else if (action === "refine-pdp") {
       const { productInfo, currentPDP, refinementPrompt, modelName } = payload;
+      const { platform = 'Nahdi Online', market = 'KSA' } = productInfo || {};
       const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
 
       const prompt = `
-You are a world-class Amazon/Nahdi A+ copywriter.
-We need to regenerate ONE specific PDP infographic slide.
-Here is the product info:
-Product Name: ${productInfo.productName}
+You are a world-class PDP Infographic copywriter for ${platform} in the ${market} market.
+
+Regenerate ONE specific PDP infographic. Make copy precise, structured, and benefit-backed.
+
+Product: ${productInfo.productName}
 Category: ${productInfo.category}
 Tone: ${productInfo.tone}
+Platform: ${platform} — Market: ${market}
 
-Current PDP Infographic details:
-Slide Number: ${currentPDP.slideNumber}
-Title: ${currentPDP.title}
-Layout Type: ${currentPDP.layoutType}
-Headline: ${currentPDP.headline}
-Sections: ${JSON.stringify(currentPDP.sections)}
+Current PDP Infographic:
+- Slide Number: ${currentPDP.slideNumber}
+- Title: ${currentPDP.title}
+- Layout Type: ${currentPDP.layoutType}
+- Headline: ${currentPDP.headline}
+- Sections: ${JSON.stringify(currentPDP.sections)}
 
-User's refinement instructions: "${refinementPrompt}"
+Refinement Instructions: "${refinementPrompt}"
 
-Regenerate this infographic slide while keeping the same slide number. Make the copy high-converting and structured. Apply the user's refinement instructions.
-Respond strictly in JSON format as a single object:
+Respond strictly as a single JSON object:
 {
   "slideNumber": ${currentPDP.slideNumber},
   "title": "infographic title",
@@ -232,8 +272,8 @@ Respond strictly in JSON format as a single object:
   "headline": "regenerated headline",
   "sections": [
     {
-      "title": "section title",
-      "content": ["point 1", "point 2"]
+      "title": "specific section title",
+      "content": ["precise point 1", "precise point 2"]
     }
   ]
 }
@@ -241,33 +281,20 @@ Respond strictly in JSON format as a single object:
 
       const result = await model.generateContent({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.4,
-        },
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
       });
-
-      const responseText = result.response.text();
-      return {
-        statusCode: 200,
-        headers,
-        body: responseText
-      };
+      return { statusCode: 200, headers, body: result.response.text() };
 
     } else {
-      return {
-        statusCode: 400,
-        headers,
-        body: JSON.stringify({ error: `Unknown action: ${action}` })
-      };
+      return { statusCode: 400, headers, body: JSON.stringify({ error: `Unknown action: ${action}` }) };
     }
 
   } catch (error: any) {
-    console.error("Netlify Serverless Function Error:", error);
+    console.error("Netlify Function Error:", error);
     return {
       statusCode: 500,
       headers,
-      body: JSON.stringify({ error: error.message || "An unexpected error occurred in the proxy function." })
+      body: JSON.stringify({ error: error.message || "An unexpected error occurred." })
     };
   }
 };

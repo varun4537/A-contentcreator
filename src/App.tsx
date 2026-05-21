@@ -28,9 +28,12 @@ export default function App() {
   });
   const [productName, setProductName] = useState('');
   const [rawDetails, setRawDetails] = useState('');
+  const [platform, setPlatform] = useState(() => localStorage.getItem('aplus_creator_platform') || 'Nahdi Online');
+  const [market, setMarket] = useState(() => localStorage.getItem('aplus_creator_market') || 'KSA');
   const [category, setCategory] = useState('Skin Care');
   const [tone, setTone] = useState('Premium & Luxury');
   const [slideCountOpt, setSlideCountOpt] = useState('auto');
+  const [pdpSlideCount, setPdpSlideCount] = useState('auto');
   const [customInstructions, setCustomInstructions] = useState('');
   const [generatedContent, setGeneratedContent] = useState<GeneratedContent | null>(null);
 
@@ -48,25 +51,56 @@ export default function App() {
   const [pdpRefineTexts, setPdpRefineTexts] = useState<Record<number, string>>({});
   const [refineLoading, setRefineLoading] = useState<Record<string, boolean>>({});
 
-  // Categories list
+  // Platform & filtered market options
+  const platformMarkets: Record<string, string[]> = {
+    'Amazon':       ['US', 'UK', 'UAE', 'KSA'],
+    'Nahdi Online': ['KSA', 'UAE'],
+  };
+  const availableMarkets = platformMarkets[platform] || ['KSA'];
+
+  // Categories list — 24 categories
   const categories = [
-    'Skin Care',
-    'Hair Care',
+    // Health & Supplements
     'Vitamins & Supplements',
-    'Baby & Mom Care',
-    'Health Devices',
-    'Personal Care & Hygiene',
+    'Protein & Performance',
     'Sports & Healthy Nutrition',
-    'Beauty & Makeup'
+    'Weight Management',
+    'Digestive Health',
+    'Men\'s Health',
+    'Women\'s Health',
+    'Medical Supplies & Devices',
+    // Beauty & Personal Care
+    'Skin Care',
+    'Sun Care & Protection',
+    'Hair Care',
+    'Beauty & Makeup',
+    'Nail Care',
+    'Oral Care',
+    'Eye Care',
+    'Foot Care',
+    'Fragrances & Deodorants',
+    // Lifestyle & Family
+    'Baby & Mom Care',
+    'Personal Care & Hygiene',
+    'Health Devices',
+    'Aromatherapy & Relaxation',
+    'Sexual & Reproductive Health',
+    'Mental Wellness & Sleep',
+    'Other',
   ];
 
-  // Tones list
+  // Tones list — 10 tones
   const tones = [
     'Premium & Luxury',
-    'Conversational & Friendly',
-    'Bold & Punchy',
     'Scientific & Professional',
-    'Gentle & Pure'
+    'Clinical & Trustworthy',
+    'Sporty & Energetic',
+    'Results-Driven',
+    'Natural & Organic',
+    'Gentle & Pure',
+    'Bold & Punchy',
+    'Conversational & Friendly',
+    'Empowering & Motivational',
   ];
 
   // Save API Key when changed
@@ -129,6 +163,7 @@ export default function App() {
       await new Promise(r => setTimeout(r, 600));
       log(`Structuring copywriting flow with tone "${tone}"...`);
 
+      log(`Applying ${platform} ${market} market persona...`);
       const activeModel = modelName === 'custom' ? customModel : modelName;
       const result = await generateContent(
         activeApiKey,
@@ -137,6 +172,9 @@ export default function App() {
         category,
         tone,
         slideCountOpt,
+        pdpSlideCount,
+        platform,
+        market,
         activeModel,
         customInstructions
       );
@@ -312,7 +350,7 @@ export default function App() {
     setError(null);
 
     try {
-      const productInfo = { productName, category, tone, rawDetails };
+      const productInfo = { productName, category, tone, rawDetails, platform, market };
       const activeModel = modelName === 'custom' ? customModel : modelName;
       const activeApiKey = authType === 'proxy' ? 'SYSTEM_PROXY' : customApiKey;
       const updatedSlide = await regenerateSingleSlide(activeApiKey, productInfo, slide, refPrompt, activeModel);
@@ -341,7 +379,7 @@ export default function App() {
     setError(null);
 
     try {
-      const productInfo = { productName, category, tone, rawDetails };
+      const productInfo = { productName, category, tone, rawDetails, platform, market };
       const activeModel = modelName === 'custom' ? customModel : modelName;
       const activeApiKey = authType === 'proxy' ? 'SYSTEM_PROXY' : customApiKey;
       const updatedPDP = await regenerateSinglePDP(activeApiKey, productInfo, pdp, refPrompt, activeModel);
@@ -647,7 +685,7 @@ export default function App() {
         <section className="control-panel">
           <div className="card panel-card">
             <h2>Product Details</h2>
-            <p className="section-desc">Provide product details and configure the strategist's parameters.</p>
+            <p className="section-desc">Configure the strategist's parameters and provide product details.</p>
 
             <div className="form-group">
               <label htmlFor="product-name">Product Name</label>
@@ -662,7 +700,44 @@ export default function App() {
 
             <div className="form-row">
               <div className="form-group half">
-                <label htmlFor="category-select">Nahdi Category</label>
+                <label htmlFor="platform-select">Platform</label>
+                <select
+                  id="platform-select"
+                  value={platform}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setPlatform(val);
+                    localStorage.setItem('aplus_creator_platform', val);
+                    // Reset market to first available for new platform
+                    const firstMarket = platformMarkets[val]?.[0] || 'KSA';
+                    setMarket(firstMarket);
+                    localStorage.setItem('aplus_creator_market', firstMarket);
+                  }}
+                >
+                  <option value="Nahdi Online">Nahdi Online</option>
+                  <option value="Amazon">Amazon</option>
+                </select>
+              </div>
+
+              <div className="form-group half">
+                <label htmlFor="market-select">Market</label>
+                <select
+                  id="market-select"
+                  value={market}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setMarket(val);
+                    localStorage.setItem('aplus_creator_market', val);
+                  }}
+                >
+                  {availableMarkets.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group half">
+                <label htmlFor="category-select">Product Category</label>
                 <select 
                   id="category-select"
                   value={category} 
@@ -684,19 +759,36 @@ export default function App() {
               </div>
             </div>
 
-            <div className="form-group">
-              <label htmlFor="slide-count-select">A+ Content Slides</label>
-              <select 
-                id="slide-count-select"
-                value={slideCountOpt} 
-                onChange={e => setSlideCountOpt(e.target.value)}
-              >
-                <option value="auto">Auto-Determine (AI Decides: 5-8 slides, default 5)</option>
-                <option value="5">Force 5 Slides</option>
-                <option value="6">Force 6 Slides</option>
-                <option value="7">Force 7 Slides</option>
-                <option value="8">Force 8 Slides</option>
-              </select>
+            <div className="form-row">
+              <div className="form-group half">
+                <label htmlFor="slide-count-select">A+ Slides</label>
+                <select 
+                  id="slide-count-select"
+                  value={slideCountOpt} 
+                  onChange={e => setSlideCountOpt(e.target.value)}
+                >
+                  <option value="auto">Auto (AI decides, default 5)</option>
+                  <option value="5">Force 5 Slides</option>
+                  <option value="6">Force 6 Slides</option>
+                  <option value="7">Force 7 Slides</option>
+                  <option value="8">Force 8 Slides</option>
+                </select>
+              </div>
+
+              <div className="form-group half">
+                <label htmlFor="pdp-count-select">PDP Infographics</label>
+                <select
+                  id="pdp-count-select"
+                  value={pdpSlideCount}
+                  onChange={e => setPdpSlideCount(e.target.value)}
+                >
+                  <option value="auto">Auto (AI decides, 2–3)</option>
+                  <option value="2">Force 2 Slides</option>
+                  <option value="3">Force 3 Slides</option>
+                  <option value="4">Force 4 Slides</option>
+                  <option value="5">Force 5 Slides</option>
+                </select>
+              </div>
             </div>
 
             <div className="form-group">
