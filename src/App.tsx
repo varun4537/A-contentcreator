@@ -18,7 +18,7 @@ export default function App() {
     return newKey || '';
   });
   const [modelName, setModelName] = useState(() => {
-    return localStorage.getItem('aplus_creator_modelname') || 'gemini-1.5-flash';
+    return localStorage.getItem('aplus_creator_modelname') || 'gemini-2.5-flash';
   });
   const [customModel, setCustomModel] = useState(() => {
     return localStorage.getItem('aplus_creator_custommodel') || '';
