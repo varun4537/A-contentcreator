@@ -109,7 +109,7 @@ export const handler = async (event: any, context: any) => {
 
     if (action === "generate") {
       const { productName, rawDetails, category, tone, slideCountOpt, modelName, customInstructions } = payload;
-      const model = genAI.getGenerativeModel({ model: modelName || "gemini-2.5-flash" });
+      const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
 
       const slideCountPrompt = slideCountOpt === 'auto' 
         ? 'Decide the optimal number of A+ slides (5 to 8) to fully tell this product\'s story. Most products should default to 5.'
@@ -157,7 +157,7 @@ ${SYSTEM_INSTRUCTION}
 
     } else if (action === "refine-aplus") {
       const { productInfo, currentSlide, refinementPrompt, modelName } = payload;
-      const model = genAI.getGenerativeModel({ model: modelName || "gemini-2.5-flash" });
+      const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
 
       const prompt = `
 You are a world-class Amazon/Nahdi A+ copywriter.
@@ -204,7 +204,7 @@ Respond strictly in JSON format as a single object:
 
     } else if (action === "refine-pdp") {
       const { productInfo, currentPDP, refinementPrompt, modelName } = payload;
-      const model = genAI.getGenerativeModel({ model: modelName || "gemini-2.5-flash" });
+      const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
 
       const prompt = `
 You are a world-class Amazon/Nahdi A+ copywriter.

@@ -18,7 +18,7 @@ export default function App() {
     return newKey || '';
   });
   const [modelName, setModelName] = useState(() => {
-    return localStorage.getItem('aplus_creator_modelname') || 'gemini-2.5-flash';
+    return localStorage.getItem('aplus_creator_modelname') || 'gemini-3.5-flash';
   });
   const [customModel, setCustomModel] = useState(() => {
     return localStorage.getItem('aplus_creator_custommodel') || '';
@@ -610,11 +610,10 @@ export default function App() {
                   setShowCustomModelInput(val === 'custom');
                 }}
               >
-                <option value="gemini-1.5-flash">gemini-1.5-flash (Standard Fast)</option>
-                <option value="gemini-1.5-pro">gemini-1.5-pro (Standard High-Quality)</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash (New Default)</option>
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Latest Flash - Recommended)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (Latest Pro - Best Copywriting)</option>
+                <option value="gemini-3.5-flash">gemini-3.5-flash (Latest Flash - Recommended)</option>
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview (Preview)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Standard Fast)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Standard High-Quality)</option>
                 <option value="custom">custom (Type manually...)</option>
               </select>
             </div>

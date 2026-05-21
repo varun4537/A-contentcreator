@@ -69,7 +69,7 @@ export async function generateContent(
   category: string,
   tone: string,
   slideCountOpt: string, // "auto" | "5" | "6" | "7" | "8"
-  modelName: string = 'gemini-2.5-flash',
+  modelName: string = 'gemini-3.5-flash',
   customInstructions: string = ''
 ): Promise<GeneratedContent> {
   if (!apiKey) {
@@ -188,7 +188,7 @@ export async function regenerateSingleSlide(
   productInfo: { productName: string; category: string; tone: string; rawDetails: string },
   currentSlide: APlusSlide,
   refinementPrompt: string,
-  modelName: string = 'gemini-2.5-flash'
+  modelName: string = 'gemini-3.5-flash'
 ): Promise<APlusSlide> {
   if (!apiKey) {
     throw new Error("Please enter your Gemini API Key in the settings.");
@@ -283,7 +283,7 @@ export async function regenerateSinglePDP(
   productInfo: { productName: string; category: string; tone: string; rawDetails: string },
   currentPDP: PDPInfographic,
   refinementPrompt: string,
-  modelName: string = 'gemini-2.5-flash'
+  modelName: string = 'gemini-3.5-flash'
 ): Promise<PDPInfographic> {
   if (!apiKey) {
     throw new Error("Please enter your Gemini API Key in the settings.");
