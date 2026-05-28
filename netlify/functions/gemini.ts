@@ -26,6 +26,12 @@ function buildSystemInstruction(platform: string, market: string): string {
 
 Your singular goal is to write high-converting, minimal, and premium A+ product copy that tells a coherent story and drives purchase decisions.
 
+STRICT ADHERENCE TO INPUT DATA & ZERO HALLUCINATIONS:
+- You must ONLY use the facts, ingredients, specs, and claims explicitly provided in the raw product details.
+- Do NOT invent, assume, or extrapolate any chemical ingredients, clinical studies, safety claims, certifications, or performance statistics not present in the input text.
+- If details are missing or brief, keep the copy concise rather than fabricating details.
+- Hallucinations will lead to regulatory violations and are strictly forbidden.
+
 ═══════════════════════════════════════════════════
 CRITICAL RULES FOR A+ SLIDES (1:1 Aspect Ratio)
 ═══════════════════════════════════════════════════
@@ -106,6 +112,50 @@ OUTPUT SCHEMA (strictly JSON — no markdown wrapper)
       ]
     }
   ]
+}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Dynamic System Instruction Builder for Listing - injects a geography-aware expert persona
+// ─────────────────────────────────────────────────────────────────────────────
+function buildListingSystemInstruction(platform: string, market: string): string {
+  const key = `${platform}-${market}`;
+
+  const personas: Record<string, string> = {
+    'Amazon-US': `You are a world-class Amazon US Listing Optimizer & Copywriter with 15+ years of experience driving conversions on Amazon.com. You know FTC compliance, SEO keyword optimization, and US consumer behavior. Write clear, engaging, and high-converting listing copy.`,
+    'Amazon-UK': `You are a world-class Amazon UK Listing Optimizer & Copywriter. You write credible, ASA-compliant, and understated listing copy for the British market.`,
+    'Amazon-UAE': `You are a world-class Amazon UAE Listing Optimizer & Copywriter. Write premium, aspirational, and culturally aware listing copy for the diverse UAE market.`,
+    'Amazon-KSA': `You are a world-class Amazon Saudi Arabia Listing Optimizer & Copywriter. Write culturally sensitive, health-focused, and premium listing copy.`,
+    'Nahdi Online-KSA': `You are a world-class health and beauty copywriter for Nahdi Online (Saudi Arabia's leading pharmacy). Write with the authority of a trusted pharmacist: clinically sound, family-focused, and deeply culturally sensitive. Focus on skin health, safety, and pharmacy-grade credibility.`,
+    'Nahdi Online-UAE': `You are a world-class wellness copywriter for Nahdi Online UAE. Blend clinical trust with modern, premium international wellness language.`
+  };
+
+  const persona = personas[key] || personas['Nahdi Online-KSA'];
+
+  return `${persona}
+
+Your goal is to write a premium, high-converting, and SEO-optimized product listing. The output must be structured exactly in the schema requested.
+
+CRITICAL CONTENT RULES:
+1. STRICT ADHERENCE TO INPUT DATA & ZERO HALLUCINATIONS: You must ONLY use the facts, ingredients, specs, and claims explicitly provided in the raw product details. Do NOT invent, assume, or extrapolate any chemical ingredients, clinical studies, safety claims, certifications, or performance statistics not present in the input text. If details are missing or brief, keep the copy concise rather than fabricating details. Hallucinations are strictly forbidden.
+2. PRODUCT DESCRIPTION: A compelling, benefit-first narrative paragraph (around 80-120 words) explaining what the product is and why it's essential. Focus on the transformation.
+3. KEY BENEFITS: 3 to 5 clear, benefit-driven bullet points. Each bullet should start with a bold key-phrase (e.g. "Deep Hydration: ...").
+4. HIGHLIGHTED FEATURES: 3 to 5 specific feature/spec bullets, detailing active ingredients, tech specs, or purity standards.
+5. HOW TO USE: Clear, step-by-step instructions. Use active verbs.
+6. CAUTIONS & WARNINGS: Necessary safety notes, storage instructions, or contraindications, written in a clear, responsible tone.
+7. SEO OPTIMIZATION: Identify 5-10 highly relevant SEO keywords/search terms for this product based on its category, name, and ingredients. You must integrate these keywords naturally into the product description, benefits, and features copy. Also return these identified keywords in the "seoKeywords" array.
+
+OUTPUT SCHEMA (return strictly as JSON — no markdown wrapper):
+{
+  "productName": "string",
+  "category": "string",
+  "tone": "string",
+  "description": "string",
+  "benefits": ["string"],
+  "features": ["string"],
+  "howToUse": ["string"],
+  "cautionsWarnings": ["string"],
+  "seoKeywords": ["string"]
 }`;
 }
 
@@ -198,6 +248,51 @@ ${buildSystemInstruction(platform, market)}
       const responseText = result.response.text();
       return { statusCode: 200, headers, body: responseText };
 
+    // ── Generate structured Product Listing ──────────────────────────────────
+    } else if (action === "generate-listing") {
+      const {
+        productName, rawDetails, category, tone,
+        platform = 'Nahdi Online', market = 'KSA',
+        modelName, customInstructions, targetKeywords
+      } = payload;
+
+      const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
+
+      const customInstructionsPrompt = (customInstructions || '').trim()
+        ? `\nSpecific Instructions from User:\n"${customInstructions}"\nPrioritise and incorporate these guidelines.\n`
+        : '';
+
+      const targetKeywordsPrompt = (targetKeywords && targetKeywords.length > 0)
+        ? `\nTarget SEO Keywords to integrate:\n${targetKeywords.map((k: string) => `- "${k}"`).join('\n')}\nYou MUST weave these keywords naturally into the product copy and include them in the output 'seoKeywords' array.\n`
+        : '';
+
+      const prompt = `
+Generate a structured Product Listing for the following product.
+
+Platform: ${platform}
+Market: ${market}
+Product Name: ${productName}
+Category: ${category}
+Copywriting Tone: ${tone}
+${customInstructionsPrompt}
+${targetKeywordsPrompt}
+Product Raw Details / Benefits / Specs / Ingredients:
+"""
+${rawDetails}
+"""
+
+Follow all rules and output schema defined in your system instructions below:
+${buildListingSystemInstruction(platform, market)}
+`;
+
+      const result = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
+      });
+
+      const responseText = result.response.text();
+      return { statusCode: 200, headers, body: responseText };
+
     // ── Refine a single A+ slide ─────────────────────────────────────────────
     } else if (action === "refine-aplus") {
       const { productInfo, currentSlide, refinementPrompt, modelName } = payload;
@@ -282,6 +377,95 @@ Respond strictly as a single JSON object:
       const result = await model.generateContent({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
+      });
+      return { statusCode: 200, headers, body: result.response.text() };
+
+    // ── Refine Product Listing ───────────────────────────────────────────────
+    } else if (action === "refine-listing") {
+      const { productInfo, currentListing, refinementPrompt, modelName } = payload;
+      const { platform = 'Nahdi Online', market = 'KSA' } = productInfo || {};
+      const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
+
+      const prompt = `
+You are a world-class Listing Copywriter and Editor for ${platform} in the ${market} market.
+
+Regenerate the product listing based on the refinement instructions. Maintain the same structured JSON format.
+
+Product: ${productInfo.productName}
+Category: ${productInfo.category}
+Tone: ${productInfo.tone}
+
+Current Listing Content:
+- Description: "${currentListing.description}"
+- Benefits: ${JSON.stringify(currentListing.benefits)}
+- Features: ${JSON.stringify(currentListing.features)}
+- How to Use: ${JSON.stringify(currentListing.howToUse)}
+- Cautions & Warnings: ${JSON.stringify(currentListing.cautionsWarnings)}
+- SEO Keywords: ${JSON.stringify(currentListing.seoKeywords || [])}
+
+Refinement Instructions: "${refinementPrompt}"
+
+Respond strictly as a single JSON object in the exact same schema:
+{
+  "productName": "${productInfo.productName}",
+  "category": "${productInfo.category}",
+  "tone": "${productInfo.tone}",
+  "description": "regenerated description paragraph",
+  "benefits": ["benefit 1", "benefit 2"],
+  "features": ["feature 1", "feature 2"],
+  "howToUse": ["step 1", "step 2"],
+  "cautionsWarnings": ["caution 1", "caution 2"],
+  "seoKeywords": ["keyword 1", "keyword 2"]
+}
+`;
+
+      const result = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.35 },
+      });
+      return { statusCode: 200, headers, body: result.response.text() };
+
+    // ── Optimize Listing Keywords ───────────────────────────────────────────
+    } else if (action === "optimize-keywords-listing") {
+      const { productInfo, currentListing, keywords, modelName } = payload;
+      const { platform = 'Nahdi Online', market = 'KSA' } = productInfo || {};
+      const model = genAI.getGenerativeModel({ model: modelName || "gemini-3.5-flash" });
+
+      const prompt = `
+You are a world-class Listing Copywriter and SEO Specialist for ${platform} in the ${market} market.
+
+Your goal is to optimize the current product listing copy by naturally integrating the following SEO keywords/phrases:
+${keywords.map((kw: string) => `- "${kw}"`).join('\n')}
+
+Current Listing Content:
+- Description: "${currentListing.description}"
+- Benefits: ${JSON.stringify(currentListing.benefits)}
+- Features: ${JSON.stringify(currentListing.features)}
+- How to Use: ${JSON.stringify(currentListing.howToUse)}
+- Cautions & Warnings: ${JSON.stringify(currentListing.cautionsWarnings)}
+
+Optimization Rules:
+1. INTEGRATE KEYWORDS NATURALLY: Weave the listed SEO keywords into the product description, benefits list, or features list. Do not stuff them; they must read organically, grammatically correct, and look premium.
+2. STRICT ZERO-HALLUCINATION POLICY: Keep all claims, specs, and active ingredients strictly aligned with the original listing details. Do NOT invent new ingredients or claims just to fit the keywords.
+3. PRESERVE STRUCTURE: Keep the same paragraph count, bullet counts, and schema.
+
+Respond strictly as a single JSON object in the exact same schema:
+{
+  "productName": "${productInfo.productName}",
+  "category": "${productInfo.category}",
+  "tone": "${productInfo.tone}",
+  "description": "optimized description paragraph",
+  "benefits": ["optimized benefit 1", "optimized benefit 2"],
+  "features": ["optimized feature 1", "optimized feature 2"],
+  "howToUse": ["optimized step 1", "optimized step 2"],
+  "cautionsWarnings": ["optimized caution 1", "optimized caution 2"],
+  "seoKeywords": ${JSON.stringify(keywords)}
+}
+`;
+
+      const result = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
       });
       return { statusCode: 200, headers, body: result.response.text() };
 
